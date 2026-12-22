@@ -65,7 +65,7 @@ Do not claim perfect coverage from ASR alone. Use media the user provides or has
 
 ## Quick Tutorial
 
-1. Follow `references/setup.md` to install the isolated ASR runtime on Linux, macOS, or Windows. Verify `ffmpeg`, `ffprobe`, the CLI version, and a short `tiny`-model smoke test before processing a full film. The author's current Debian 13/Python 3.13 CPU `int8` install was exercised; other platform steps are documented but not all independently tested. Never install into Hermes's Python; keep model weights out of the film folder.
+1. Follow `references/setup.md` to install the isolated ASR runtime on Linux, macOS, or Windows. Verify `ffmpeg`, `ffprobe`, the CLI version, and a short `tiny`-model smoke test before processing a full film. Linux x86-64 with Python 3.13 and 3.14 on CPU `int8` was exercised; macOS and Windows steps are documented but not independently tested. Check compatible wheels for other OS/architecture combinations. Never install into Hermes's Python; keep model weights out of the film folder.
 2. Inspect the input without changing it:
 
 ```bash
