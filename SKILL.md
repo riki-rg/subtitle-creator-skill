@@ -62,7 +62,7 @@ Do not claim perfect coverage from ASR alone. Use media the user provides or has
 
 ## Quick Tutorial
 
-1. Confirm the local runtime first: `command -v ffmpeg ffprobe whisper whisperx`. Whisper/faster-whisper is not automatically installed by this skill; install it in a dedicated environment according to its official documentation. Keep large model downloads out of the film folder.
+1. Confirm the local runtime first: `command -v ffmpeg ffprobe whisper whisperx`. Whisper/faster-whisper is not installed by this skill. The upstream OpenAI Whisper README documents Python 3.8–3.11 and requires FFmpeg. On Linux with Python 3.11 available, use an isolated environment: `python3.11 -m venv ~/.venvs/whisper && ~/.venvs/whisper/bin/python -m pip install -U openai-whisper`; then run `~/.venvs/whisper/bin/whisper --help`. Do not install it into an unrelated Hermes runtime or assume Python 3.14 compatibility. Keep model weights out of the film folder.
 2. Inspect the input without changing it:
 
 ```bash

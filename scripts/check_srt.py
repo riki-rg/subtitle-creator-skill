@@ -63,7 +63,7 @@ def check(text, max_cps=17.0, max_line=42, min_duration=0.833, max_duration=7.0)
         longest = max(map(len, lines))
         if longest > max_line:
             warnings.append(f"cue {i}: line has {longest} characters (limit {max_line})")
-        cps = sum(len(line.strip()) for line in lines) * 1000 / (end - start)
+        cps = sum(len(line) for line in lines) * 1000 / (end - start)
         if cps > max_cps:
             warnings.append(f"cue {i}: reading speed {cps:.1f} chars/s (limit {max_cps:g})")
         previous_start, previous_end = start, end
