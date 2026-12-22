@@ -11,7 +11,8 @@ Copy this file beside a project's transcript and edit the fields before running.
 - Selected audio stream index / label:
 - Stream start time / offset:
 - Spoken language(s), by time range if known:
-- Target language:
+- Target language(s) and locale/script per output:
+- Glossary / preferred names, terms, formality, and voice:
 
 ## Tools
 
@@ -43,6 +44,6 @@ Copy this file beside a project's transcript and edit the fields before running.
 ## Deliverables
 
 - Original-language transcript (JSON):
-- Final translated SRT:
-- Final SRT checker result:
+- Target language and locale -> SRT filename (one line per target):
+- Final SRT checker result per target:
 - Known limitations / unreviewed sections:

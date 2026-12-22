@@ -1,6 +1,6 @@
 ---
 name: subtitle-creator
-description: Use for timed subtitle transcription, translation, and QA.
+description: Use for multilingual timed subtitle transcription, translation, and QA.
 version: 1.0.0
 author: Hermes Agent
 license: MIT
@@ -33,10 +33,29 @@ Do not claim perfect coverage from ASR alone. Use media the user provides or has
 2. **Transcribe original speech.** Use multilingual Whisper/faster-whisper; auto-detect language or specify it per known section. Request segment timestamps; request word timestamps when available and practical. Whisper `translate` outputs English, not Indonesian. Avoid VAD by default when completeness matters; if used, compare against the full audio because quiet speech may be discarded.
 3. **Handle long films.** Use a full-timeline implementation when supported. If chunking, include overlap, preserve absolute start offsets, deduplicate overlap, then sort and verify cues. Never leave chunk-relative times in the final SRT. Save per-chunk checkpoints.
 4. **Review recognition before translation.** Listen to uncertain spans, overlapping speech, names, music/noise, and language switches. Mark unintelligible speech honestly. ASR can hallucinate speech over silence/music and omit dialogue; check around gaps and scene transitions.
-5. **Translate cue text, not timing.** Batch cue text while preserving IDs, timestamps, order, and speaker labels. Use concise, natural Indonesian, consistent terminology, and character voice. Don't merge, split, reorder, or retime cues unless a timing edit is justified. Avoid overlong reading speed.
+5. **Translate cue text, not timing.** Batch cue text while preserving IDs, timestamps, order, and speaker labels. Use natural language for each requested target, consistent terminology, and character voice. Don't merge, split, reorder, or retime cues unless a timing edit is justified. Avoid overlong reading speed.
 6. **Align and audit coverage.** For timing issues, use word-level timestamps or a suitable forced aligner such as WhisperX; alignment cannot recover words ASR omitted. Compare SRT with audio from beginning, middle, end, scene cuts, quiet spans, overlaps, and music. Review in a player against the actual film.
 7. **Validate.** Run `python3 scripts/check_srt.py file.srt`. Defaults reflect an Indonesian-subtitle starting point: 42 characters/line, 17 characters/second, 0.833–7 seconds per cue, max 2 lines. Review warnings (overlap, cue duration, long lines, high reading speed); override thresholds for the target platform/language. Ensure UTF-8, increasing starts, positive durations, and a final cue.
 8. **Disclose scope.** Report source track/language assumptions, target language, model, whether word alignment and full playback review were done, and uncertain spans. Never claim fully synced unless checked in playback.
+
+## Interactive Multi-Language Mode
+
+For a reliable model-agnostic translation process and reusable cue-batch prompt, follow `references/translation-workflow.md`.
+
+Treat language selection as part of the conversation, not a fixed Indonesian-only setting. If the user's request does not identify the source and target language(s), ask only for the missing choices before starting. For a vague request such as “make subtitles for this film,” ask in one concise turn:
+
+1. Transcribe the film's audio, or translate an existing subtitle file?
+2. Spoken language(s), or auto-detect if unknown? Mention code-switching may need correction.
+3. Output language(s)? Accept one or several; ask locale/script only when it matters (for example `pt-BR` vs `pt-PT`, or Simplified vs Traditional Chinese).
+4. Any preferred register or platform style? Otherwise use natural, audience-appropriate language.
+
+Example: “I can transcribe the audio or translate an SRT. Which source language (or should I detect it), and which output language(s)? You can name several, such as French and Japanese.”
+
+Separate ASR capability from translation capability: the speech model must support the source language; the translation model/tool must support each target. Whisper's `--task translate` outputs English only; for other targets, translate the transcript text with an available LLM/translation tool. Check each capability instead of promising universal language coverage. If a requested language is unsupported, explain the limitation and offer an alternative before processing.
+
+For each requested target, create a separate subtitle file from the original-language transcript. Never translate one target-language version into another. Preserve cue IDs, order, and timestamps; translate only cue text unless an explicitly justified timing edit is needed. Use a glossary to keep names, honorifics, recurring terms, and character voice consistent. Keep native characters/diacritics. For right-to-left languages, preserve the text and check rendering in the intended player; do not insert invisible direction marks blindly. Use `film.<BCP-47-tag>.srt` filenames when useful (for example `film.id-ID.srt`, `film.pt-BR.srt`, `film.zh-Hans.srt`).
+
+Apply `references/indonesian-style.md` only when Indonesian is a target. For other languages, follow the requested platform guide when available; do not assume Indonesian line-length, reading-speed, punctuation, or line-breaking rules are universal. The checker accepts explicit `--max-cps`, `--max-line`, `--min-duration`, and `--max-duration` values. State which thresholds were used, or treat its Indonesian-oriented defaults as warnings to review rather than universal requirements. Validate every target file separately, then playback-check each language for meaning, script rendering, and sync.
 
 ## Token and Compute Discipline
 
@@ -76,8 +95,8 @@ Choose the dialogue audio stream, not commentary or a descriptive audio track. R
 3. Test representative 3–5 minute excerpts at the beginning, middle, end, plus any multilingual/noisy scene. Use a multilingual model, not an English-only `.en` model; set `--language` for known monolingual excerpts, or omit it for detection. Example with the installed faster-whisper CLI: `whisper-ctranslate2 work/dialogue.wav --model small --device cpu --compute_type int8 --word_timestamps True --output_format all --output_dir work/asr` (add `--language English` when appropriate). Use `--model tiny` for a quick smoke test and a stronger multilingual model such as `small` or `medium` for production after a quality spot-check. JSON retains segment and word timestamps; timestamps are estimates, not a sync guarantee. SRT stays phrase/cue based. Whisper's built-in translation is for English, so translate cue text separately for Indonesian. The installed CLI and tiny-model path were exercised successfully on a short public English speech sample; this is an ASR smoke test, not a quality or Indonesian-accuracy benchmark.
 4. Check the excerpt by listening to it with the source video. Fix language, audio-track selection, names, and missed dialogue before processing the full film. If using WhisperX alignment, first check that a compatible alignment model supports the source language. Review failures manually; alignment cannot fix a wrong transcript and overlap is difficult for ASR/alignment.
 5. For a 3-hour source, prefer full-timeline processing if the selected tool reliably handles it. If splitting into chunks, note every absolute offset and use overlap. Preserve checkpoints and a manifest; deduplicate overlap, then verify the first and last cue of each chunk and listen across chunk boundaries. Do not concatenate chunk SRTs without converting relative timestamps to source-timeline timestamps.
-6. Translate cue text in batches while keeping cue ID and timestamps fixed. Follow `references/indonesian-style.md`. Keep a terminology/name list for consistency and run a second pass over uncertain lines and reading-speed warnings.
-7. Run the checker below. Resolve warnings deliberately, then open the final SRT with the actual video in VLC/mpv and spot-check the opening, end, middle, scene cuts, overlaps, quiet speech, language switches, and every chunk boundary. A checker cannot detect absent dialogue or prove sync.
+6. Translate every target directly from the original-language transcript in batches while keeping cue IDs and timestamps fixed. Apply `references/indonesian-style.md` only to Indonesian outputs; use a consistent glossary and the target platform's style for other languages.
+7. Run the checker below on every target SRT. Resolve warnings with language-appropriate thresholds, then open each SRT with the actual video in VLC/mpv and spot-check the opening, end, middle, scene cuts, overlaps, quiet speech, language switches, and every chunk boundary. A checker cannot detect absent dialogue, translation errors, or prove sync.
 8. Keep original ASR JSON and final SRT together with a small note stating audio stream, spoken languages, model/options, chunk offsets, uncertain spans, and what playback review was actually done. Start from `references/run-manifest-template.md`. Do not claim a full manual review unless it happened.
 
 ## SRT Checker
@@ -97,6 +116,7 @@ Structural errors exit 1; warnings requiring review exit 2; clean checks exit 0.
 - `references/indonesian-style.md` — translated subtitle conventions and measurable defaults.
 - OpenAI Whisper, model behavior, language and word timestamps: https://github.com/openai/whisper
 - Cross-platform runtime setup: `references/setup.md`
+- Interactive multilingual translation and cue-batch prompt: `references/translation-workflow.md`
 - WhisperX, word alignment and language limitations: https://github.com/m-bain/whisperX
 - Netflix Indonesian Timed Text Style Guide: https://partnerhelp.netflixstudios.com/hc/en-us/articles/216009727-Indonesian-Timed-Text-Style-Guide
 - Netflix timing guidelines: https://partnerhelp.netflixstudios.com/hc/en-us/articles/360051554394-Timed-Text-Style-Guide-Subtitle-Timing-Guidelines
