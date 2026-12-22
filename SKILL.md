@@ -4,6 +4,7 @@ description: Use for timed subtitle transcription, translation, and QA.
 version: 1.0.0
 author: Hermes Agent
 license: MIT
+platforms: [linux, macos, windows]
 metadata:
   hermes:
     tags: [subtitle, srt, whisper, transcription, translation, timing]
@@ -25,6 +26,8 @@ Create subtitles from the actual audio, not by translating a possibly misaligned
 Do not claim perfect coverage from ASR alone. Use media the user provides or has rights to process; do not fetch copyrighted films from unofficial sources.
 
 ## Workflow
+
+**Readiness gate:** Distinguish the documented skill/checker from the actual ASR pipeline. Before claiming the workflow is ready for a film, verify the chosen ASR CLI/package, compatible runtime, model availability, and one successful short-clip transcription; a passing SRT checker proves none of those.
 
 1. **Inspect timeline.** Use `ffprobe` to confirm duration, audio streams, and stream start-time offset. Keep the source unchanged. Extract a dialogue track with `ffmpeg` only when needed. Do not trim silence or reset timestamps without recording the offset.
 2. **Transcribe original speech.** Use multilingual Whisper/faster-whisper; auto-detect language or specify it per known section. Request segment timestamps; request word timestamps when available and practical. Whisper `translate` outputs English, not Indonesian. Avoid VAD by default when completeness matters; if used, compare against the full audio because quiet speech may be discarded.
@@ -62,7 +65,7 @@ Do not claim perfect coverage from ASR alone. Use media the user provides or has
 
 ## Quick Tutorial
 
-1. Confirm the local runtime first: `command -v ffmpeg ffprobe whisper whisperx`. Whisper/faster-whisper is not installed by this skill. The upstream OpenAI Whisper README documents Python 3.8–3.11 and requires FFmpeg. On Linux with Python 3.11 available, use an isolated environment: `python3.11 -m venv ~/.venvs/whisper && ~/.venvs/whisper/bin/python -m pip install -U openai-whisper`; then run `~/.venvs/whisper/bin/whisper --help`. Do not install it into an unrelated Hermes runtime or assume Python 3.14 compatibility. Keep model weights out of the film folder.
+1. Follow `references/setup.md` to install the isolated ASR runtime on Linux, macOS, or Windows. Verify `ffmpeg`, `ffprobe`, the CLI version, and a short `tiny`-model smoke test before processing a full film. The author's current Debian 13/Python 3.13 CPU `int8` install was exercised; other platform steps are documented but not all independently tested. Never install into Hermes's Python; keep model weights out of the film folder.
 2. Inspect the input without changing it:
 
 ```bash
@@ -70,7 +73,7 @@ ffprobe -v error -show_format -show_streams -of json input.mkv
 ```
 
 Choose the dialogue audio stream, not commentary or a descriptive audio track. Record container duration and stream `start_time`. When you need to extract a specific stream, use its global stream index from `ffprobe` (replace `2` with that index): `ffmpeg -i input.mkv -map 0:2 -vn -ac 1 -ar 16000 work/dialogue.wav`. Keep the source unchanged. Record any non-zero stream offset and compare extracted audio start/end with the video timeline before using chunk offsets.
-3. Test representative 3–5 minute excerpts at the beginning, middle, end, plus any multilingual/noisy scene. Use a multilingual ASR model, not an English-only `.en` model; set the spoken language for known monolingual excerpts. For stock OpenAI Whisper, retain JSON with `word_timestamps=True`; its timestamps are estimates, not a sync guarantee. SRT stays phrase/cue based. Whisper's built-in translation is for English, so translate cue text separately for Indonesian. One CPU example after installing OpenAI Whisper and FFmpeg in an isolated Python environment: `whisper excerpt.wav --model medium --language English --word_timestamps True --output_format json --output_dir work/asr`. Replace the language code/name for the source; multilingual titles usually need section-by-section language choices and manual review. This optional example has not been executed in this environment because Whisper is not installed.
+3. Test representative 3–5 minute excerpts at the beginning, middle, end, plus any multilingual/noisy scene. Use a multilingual model, not an English-only `.en` model; set `--language` for known monolingual excerpts, or omit it for detection. Example with the installed faster-whisper CLI: `whisper-ctranslate2 work/dialogue.wav --model small --device cpu --compute_type int8 --word_timestamps True --output_format all --output_dir work/asr` (add `--language English` when appropriate). Use `--model tiny` for a quick smoke test and a stronger multilingual model such as `small` or `medium` for production after a quality spot-check. JSON retains segment and word timestamps; timestamps are estimates, not a sync guarantee. SRT stays phrase/cue based. Whisper's built-in translation is for English, so translate cue text separately for Indonesian. The installed CLI and tiny-model path were exercised successfully on a short public English speech sample; this is an ASR smoke test, not a quality or Indonesian-accuracy benchmark.
 4. Check the excerpt by listening to it with the source video. Fix language, audio-track selection, names, and missed dialogue before processing the full film. If using WhisperX alignment, first check that a compatible alignment model supports the source language. Review failures manually; alignment cannot fix a wrong transcript and overlap is difficult for ASR/alignment.
 5. For a 3-hour source, prefer full-timeline processing if the selected tool reliably handles it. If splitting into chunks, note every absolute offset and use overlap. Preserve checkpoints and a manifest; deduplicate overlap, then verify the first and last cue of each chunk and listen across chunk boundaries. Do not concatenate chunk SRTs without converting relative timestamps to source-timeline timestamps.
 6. Translate cue text in batches while keeping cue ID and timestamps fixed. Follow `references/indonesian-style.md`. Keep a terminology/name list for consistency and run a second pass over uncertain lines and reading-speed warnings.
@@ -93,6 +96,7 @@ Structural errors exit 1; warnings requiring review exit 2; clean checks exit 0.
 
 - `references/indonesian-style.md` — translated subtitle conventions and measurable defaults.
 - OpenAI Whisper, model behavior, language and word timestamps: https://github.com/openai/whisper
+- Cross-platform runtime setup: `references/setup.md`
 - WhisperX, word alignment and language limitations: https://github.com/m-bain/whisperX
 - Netflix Indonesian Timed Text Style Guide: https://partnerhelp.netflixstudios.com/hc/en-us/articles/216009727-Indonesian-Timed-Text-Style-Guide
 - Netflix timing guidelines: https://partnerhelp.netflixstudios.com/hc/en-us/articles/360051554394-Timed-Text-Style-Guide-Subtitle-Timing-Guidelines
