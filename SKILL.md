@@ -32,7 +32,7 @@ Do not claim perfect coverage from ASR alone. Use media the user provides or has
 4. **Review recognition before translation.** Listen to uncertain spans, overlapping speech, names, music/noise, and language switches. Mark unintelligible speech honestly. ASR can hallucinate speech over silence/music and omit dialogue; check around gaps and scene transitions.
 5. **Translate cue text, not timing.** Batch cue text while preserving IDs, timestamps, order, and speaker labels. Use concise, natural Indonesian, consistent terminology, and character voice. Don't merge, split, reorder, or retime cues unless a timing edit is justified. Avoid overlong reading speed.
 6. **Align and audit coverage.** For timing issues, use word-level timestamps or a suitable forced aligner such as WhisperX; alignment cannot recover words ASR omitted. Compare SRT with audio from beginning, middle, end, scene cuts, quiet spans, overlaps, and music. Review in a player against the actual film.
-7. **Validate.** Run `python3 scripts/check_srt.py file.srt`. Fix structural errors and review warnings (overlap, long cues/lines, high reading speed). Thresholds are aids, not universal law. Ensure UTF-8, increasing starts, positive durations, and a final cue.
+7. **Validate.** Run `python3 scripts/check_srt.py file.srt`. Defaults reflect an Indonesian-subtitle starting point: 42 characters/line, 17 characters/second, 0.833–7 seconds per cue, max 2 lines. Review warnings (overlap, cue duration, long lines, high reading speed); override thresholds for the target platform/language. Ensure UTF-8, increasing starts, positive durations, and a final cue.
 8. **Disclose scope.** Report source track/language assumptions, target language, model, whether word alignment and full playback review were done, and uncertain spans. Never claim fully synced unless checked in playback.
 
 ## Token and Compute Discipline
@@ -60,11 +60,42 @@ Do not claim perfect coverage from ASR alone. Use media the user provides or has
 - [ ] Playback checked at start, middle, end, scene cuts, and flagged spans.
 - [ ] Uncertain or unreviewed sections disclosed.
 
-## SRT Checker
+## Quick Tutorial
+
+1. Confirm the local runtime first: `command -v ffmpeg ffprobe whisper whisperx`. Whisper/faster-whisper is not automatically installed by this skill; install it in a dedicated environment according to its official documentation. Keep large model downloads out of the film folder.
+2. Inspect the input without changing it:
 
 ```bash
-python3 scripts/check_srt.py output.srt
-python3 scripts/check_srt.py --self-test
+ffprobe -v error -show_format -show_streams -of json input.mkv
 ```
 
-Structural errors exit 1; warnings requiring review exit 2; clean checks exit 0.
+Choose the dialogue audio stream, not commentary or a descriptive audio track. Record container duration and stream `start_time`.
+3. Test representative 3–5 minute excerpts at the beginning, middle, end, plus any multilingual/noisy scene. Use a multilingual ASR model, not an English-only `.en` model; set the spoken language for known monolingual excerpts. For stock OpenAI Whisper, retain JSON with `word_timestamps=True`; its timestamps are estimates, not a sync guarantee. SRT stays phrase/cue based. Whisper's built-in translation is for English, so translate cue text separately for Indonesian. One CPU example after installing OpenAI Whisper and FFmpeg in an isolated Python environment: `whisper excerpt.wav --model medium --language English --word_timestamps True --output_format json --output_dir work/asr`. Replace the language code/name for the source; multilingual titles usually need section-by-section language choices and manual review. This optional example has not been executed in this environment because Whisper is not installed.
+4. Check the excerpt by listening to it with the source video. Fix language, audio-track selection, names, and missed dialogue before processing the full film. If using WhisperX alignment, first check that a compatible alignment model supports the source language. Review failures manually; alignment cannot fix a wrong transcript and overlap is difficult for ASR/alignment.
+5. For a 3-hour source, prefer full-timeline processing if the selected tool reliably handles it. If splitting into chunks, note every absolute offset and use overlap. Preserve checkpoints and a manifest; deduplicate overlap, then verify the first and last cue of each chunk and listen across chunk boundaries. Do not concatenate chunk SRTs without converting relative timestamps to source-timeline timestamps.
+6. Translate cue text in batches while keeping cue ID and timestamps fixed. Follow `references/indonesian-style.md`. Keep a terminology/name list for consistency and run a second pass over uncertain lines and reading-speed warnings.
+7. Run the checker below. Resolve warnings deliberately, then open the final SRT with the actual video in VLC/mpv and spot-check the opening, end, middle, scene cuts, overlaps, quiet speech, language switches, and every chunk boundary. A checker cannot detect absent dialogue or prove sync.
+8. Keep original ASR JSON and final SRT together with a small note stating audio stream, spoken languages, model/options, chunk offsets, uncertain spans, and what playback review was actually done. Start from `references/run-manifest-template.md`. Do not claim a full manual review unless it happened.
+
+## SRT Checker
+
+Defaults are a practical Indonesian-subtitle starting point based on Netflix's Indonesian guide (42 characters/line, 17 characters/second) and general requirements (two lines, 5/6-second minimum, 7-second maximum). They are not a universal law. Configure other targets explicitly.
+
+```bash
+python3 scripts/check_srt.py --self-test
+python3 scripts/check_srt.py output.srt
+python3 scripts/check_srt.py output.srt --max-cps 20 --max-line 42
+```
+
+Structural errors exit 1; warnings requiring review exit 2; clean checks exit 0. The checker is a lint gate, not an audio synchronization or dialogue-coverage proof.
+
+## References
+
+- `references/indonesian-style.md` — translated subtitle conventions and measurable defaults.
+- OpenAI Whisper, model behavior, language and word timestamps: https://github.com/openai/whisper
+- WhisperX, word alignment and language limitations: https://github.com/m-bain/whisperX
+- Netflix Indonesian Timed Text Style Guide: https://partnerhelp.netflixstudios.com/hc/en-us/articles/216009727-Indonesian-Timed-Text-Style-Guide
+- Netflix timing guidelines: https://partnerhelp.netflixstudios.com/hc/en-us/articles/360051554394-Timed-Text-Style-Guide-Subtitle-Timing-Guidelines
+- FFprobe documentation: https://ffmpeg.org/ffprobe.html
+
+These production references inform the style guide; they do not mean a personal SRT must follow Netflix delivery specs.
